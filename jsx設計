@@ -1,0 +1,406 @@
+import { useState, useEffect, useRef } from "react";
+
+const SKILLS_INIT = {
+  tech: [
+    { name: "RAG設計力", score: 3 },
+    { name: "LangGraph設計力", score: 2.5 },
+    { name: "MLOps", score: 1.5 },
+    { name: "Streamlit / UI実装", score: 3 },
+  ],
+  biz: [
+    { name: "業務理解・ヒアリング", score: 3.5 },
+    { name: "構造化思考", score: 3.5 },
+    { name: "要件定義", score: 3 },
+    { name: "アウトプット・発信", score: 2 },
+  ],
+};
+
+const PHASES = [
+  {
+    title: "Phase 1 — RAG / Agent 基礎固め",
+    period: "〜3ヶ月",
+    active: true,
+    tech: "RAGAS評価 / ハイブリッド検索 / LangGraph State設計",
+    biz: "要件定義精度向上 / ROI可視化",
+    out: "技術記事2本 / 社内LT1回",
+  },
+  {
+    title: "Phase 2 — システム設計強化",
+    period: "3〜9ヶ月",
+    tech: "AIアーキ設計 / 本番運用 / マルチエージェント",
+    biz: "PoC→本番化 / ステークホルダー管理",
+    out: "コミュニティ登壇 / OSS貢献",
+  },
+  {
+    title: "Phase 3 — AIプロダクト主導",
+    period: "9〜18ヶ月",
+    tech: "Full-stack AI設計 / ML研究応用",
+    biz: "事業インパクト設計 / 複数PJ横断",
+    out: "対外的な影響力・採用関与",
+  },
+  {
+    title: "Phase 4 — AIストラテジスト",
+    period: "2〜3年",
+    tech: "組織AI化の設計",
+    biz: "予算・KPI設計",
+    out: "採用・育成関与",
+  },
+];
+
+const PROJECTS_INIT = [
+  {
+    title: "🚂 鉄道ビジネスユニット RAGエージェント",
+    period: "2026年1〜3月",
+    issue: "暗黙知の属人化・検索性の低さ",
+    solution: "LangGraph RAGエージェント構築",
+    learning: "業務理解なしにAI設計はできない。ヒアリングが設計の起点。",
+    status: "評価中",
+  },
+  {
+    title: "🌬️ 風車AX 保守AI化",
+    period: "2025年7〜11月（補助）",
+    issue: "保守記録の検索効率化",
+    solution: "Copilot Studioエージェント / RAGハンズオン",
+    learning: "AIの「使えそう」を業務フローに落とす難しさを実感",
+    status: "完了",
+  },
+];
+
+function SkillBar({ name, score }) {
+  const pct = (score / 5) * 100;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 9 }}>
+      <span style={{ width: 140, fontSize: 12, color: "var(--color-text-secondary)", flexShrink: 0 }}>{name}</span>
+      <div style={{ flex: 1, height: 6, background: "var(--color-border-tertiary)", borderRadius: 3, overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: "#378ADD", borderRadius: 3, transition: "width .4s" }} />
+      </div>
+      <span style={{ width: 32, textAlign: "right", fontSize: 12, color: "var(--color-text-secondary)" }}>{score}/5</span>
+    </div>
+  );
+}
+
+function Tag({ children, color }) {
+  const colors = {
+    blue: { bg: "var(--color-background-info)", c: "var(--color-text-info)" },
+    teal: { bg: "var(--color-background-success)", c: "var(--color-text-success)" },
+    amber: { bg: "var(--color-background-warning)", c: "var(--color-text-warning)" },
+  };
+  const st = colors[color || "blue"];
+  return (
+    <span style={{ display: "inline-block", fontSize: 11, padding: "3px 9px", borderRadius: 10, background: st.bg, color: st.c, marginRight: 5, marginBottom: 4 }}>
+      {children}
+    </span>
+  );
+}
+
+function Card({ children, style }) {
+  return (
+    <div style={{ background: "var(--color-background-secondary)", border: "0.5px solid var(--color-border-tertiary)", borderRadius: 8, padding: "14px 16px", marginBottom: 10, ...style }}>
+      {children}
+    </div>
+  );
+}
+
+function Btn({ children, primary, onClick, disabled }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        padding: "8px 18px", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8,
+        background: primary ? "var(--color-background-info)" : "transparent",
+        borderColor: primary ? "var(--color-border-info)" : "var(--color-border-secondary)",
+        color: primary ? "var(--color-text-info)" : "var(--color-text-primary)",
+        cursor: disabled ? "not-allowed" : "pointer", fontSize: 13, opacity: disabled ? 0.4 : 1,
+        fontFamily: "var(--font-sans)",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export default function GrowthOS() {
+  const [page, setPage] = useState("home");
+  const [logs, setLogs] = useState([]);
+  const [skills, setSkills] = useState(SKILLS_INIT);
+  const [projects, setProjects] = useState(PROJECTS_INIT);
+  const [aiResult, setAiResult] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [projResult, setProjResult] = useState("");
+  const [projLoading, setProjLoading] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [skName, setSkName] = useState("RAG設計力");
+  const [skScore, setSkScore] = useState(3);
+  const [did, setDid] = useState("");
+  const [insight, setInsight] = useState("");
+  const [blockNote, setBlockNote] = useState("");
+  const [diaryType, setDiaryType] = useState("daily");
+  const [projInput, setProjInput] = useState("");
+
+  const allSkills = [...skills.tech, ...skills.biz];
+
+  async function runDiaryAI() {
+    if (!did && !insight) return;
+    setAiLoading(true);
+    setAiResult("");
+    const prompt = `あなたは「問題解決型AIスペシャリスト＆データサイエンティスト（社会人2年目）」の成長をサポートするメンターAIです。
+
+以下の成長日記エントリを分析し、日本語で以下の3点を簡潔に出力してください：
+
+1. 【今日の成長パターン】この経験で何のスキルが鍛えられたか（技術/思考/ビジネスの3軸で）
+2. 【仮説・気づきの深化】記録された気づきをさらに深める問いや視点
+3. 【明日の具体アクション】1つだけ、小さく実行可能なネクストアクション
+
+--- 今日やったこと ---
+${did}
+--- 気づき・仮説 ---
+${insight}
+--- ボトルネック ---
+${blockNote}
+
+出力は300字以内で、読みやすく構造化してください。`;
+
+    try {
+      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }),
+      });
+      const data = await resp.json();
+      const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+      setAiResult(text || "分析結果を取得できませんでした。");
+      saveLog(text);
+    } catch {
+      setAiResult("⚠️ API接続エラー。入力内容はログとして保存されます。");
+      saveLog("");
+    }
+    setAiLoading(false);
+  }
+
+  function saveLog(ai) {
+    const now = new Date();
+    const d = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
+    const types = { daily: "日次ログ", weekly: "週次振り返り", project: "PJ振り返り", insight: "気づき" };
+    setLogs((prev) => [...prev, { date: d, type: types[diaryType], did, insight, block: blockNote, ai }]);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  }
+
+  async function structureProject() {
+    if (!projInput) return;
+    setProjLoading(true);
+    setProjResult("");
+    const prompt = `以下のプロジェクトメモを「課題→仮説→解→学び→次のアクション」の構造に整理し、日本語で箇条書きで出力してください（200字以内）：\n\n${projInput}`;
+    try {
+      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000, messages: [{ role: "user", content: prompt }] }),
+      });
+      const data = await resp.json();
+      const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+      setProjResult(text || "構造化できませんでした。");
+    } catch {
+      setProjResult("⚠️ API接続エラー。");
+    }
+    setProjLoading(false);
+  }
+
+  function updateSkill() {
+    setSkills((prev) => {
+      const upd = { tech: [...prev.tech], biz: [...prev.biz] };
+      ["tech", "biz"].forEach((cat) => {
+        const idx = upd[cat].findIndex((s) => s.name === skName);
+        if (idx >= 0) upd[cat][idx] = { ...upd[cat][idx], score: skScore };
+      });
+      return upd;
+    });
+  }
+
+  const navItems = [
+    { id: "home", icon: "🏠", label: "ホーム" },
+    { id: "diary", icon: "📔", label: "成長日記" },
+    { id: "skills", icon: "📊", label: "スキルマップ" },
+    { id: "roadmap", icon: "🗺️", label: "ロードマップ" },
+    { id: "projects", icon: "📁", label: "プロジェクト記録" },
+    { id: "log", icon: "📋", label: "ログ一覧" },
+  ];
+
+  const ta = { width: "100%", padding: "10px 12px", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, fontSize: 13, fontFamily: "var(--font-sans)", resize: "vertical", minHeight: 72, background: "var(--color-background-primary)", color: "var(--color-text-primary)", lineHeight: 1.6, outline: "none" };
+  const sl = { padding: "7px 10px", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, fontSize: 13, background: "var(--color-background-primary)", color: "var(--color-text-primary)" };
+  const aiBox = { background: "var(--color-background-secondary)", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, padding: 16, marginTop: 14, fontSize: 13, lineHeight: 1.7, whiteSpace: "pre-wrap", minHeight: 80 };
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "190px minmax(0,1fr)", minHeight: 580, border: "0.5px solid var(--color-border-tertiary)", borderRadius: 12, overflow: "hidden", fontFamily: "var(--font-sans)" }}>
+      {/* Sidebar */}
+      <nav style={{ background: "var(--color-background-secondary)", borderRight: "0.5px solid var(--color-border-tertiary)", padding: "16px 0" }}>
+        <p style={{ padding: "0 16px 12px", fontSize: 12, fontWeight: 500, color: "var(--color-text-secondary)" }}>Joo's AI Growth OS</p>
+        {navItems.map((n) => (
+          <div
+            key={n.id}
+            onClick={() => setPage(n.id)}
+            style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 16px", fontSize: 13, cursor: "pointer", fontWeight: page === n.id ? 500 : 400, background: page === n.id ? "var(--color-background-primary)" : "transparent", color: page === n.id ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}
+          >
+            <span style={{ fontSize: 14, width: 18, textAlign: "center" }}>{n.icon}</span>{n.label}
+          </div>
+        ))}
+      </nav>
+
+      {/* Main */}
+      <div style={{ background: "var(--color-background-primary)", padding: "28px 28px", overflowY: "auto" }}>
+
+        {/* HOME */}
+        {page === "home" && (
+          <div>
+            <p style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>🧠 Joo's AI Growth OS</p>
+            <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: 20 }}>「偶然の成長」を「設計された成長」に — 社会人2年目</p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 20 }}>
+              {[["📝", logs.length, "成長日記 件数"], ["🔥", logs.length, "累計記録 日"], ["⚡", 1, "現在フェーズ"]].map(([ic, v, l]) => (
+                <div key={l} style={{ background: "var(--color-background-secondary)", borderRadius: 8, padding: 12, textAlign: "center" }}>
+                  <p style={{ fontSize: 22, fontWeight: 500 }}>{v}</p>
+                  <p style={{ fontSize: 11, color: "var(--color-text-secondary)", marginTop: 3 }}>{l}</p>
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 11, fontWeight: 500, color: "var(--color-text-secondary)", letterSpacing: ".08em", marginBottom: 8 }}>今週のフォーカス</p>
+            <Card>
+              <Tag color="blue">技術：RAGAS評価パイプライン</Tag>
+              <Tag color="teal">ビジネス：ロードマップ言語化</Tag>
+              <Tag color="amber">発信：Zenn記事ドラフト</Tag>
+            </Card>
+            <p style={{ fontSize: 11, fontWeight: 500, color: "var(--color-text-secondary)", letterSpacing: ".08em", marginBottom: 8 }}>最新エントリ</p>
+            <Card>
+              {logs.length > 0
+                ? <div><p style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginBottom: 4 }}>{logs[logs.length - 1].date} — {logs[logs.length - 1].type}</p><p style={{ fontSize: 13 }}>{(logs[logs.length - 1].did || logs[logs.length - 1].insight || "").slice(0, 80)}…</p></div>
+                : <p style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>「📔 成長日記」から最初の記録を残しましょう。</p>}
+            </Card>
+          </div>
+        )}
+
+        {/* DIARY */}
+        {page === "diary" && (
+          <div>
+            <p style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>📔 成長日記</p>
+            <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: 18 }}>今日の経験を記録 → AIが振り返り・気づき深化・次アクションを自動生成</p>
+            <select style={{ ...sl, marginBottom: 12 }} value={diaryType} onChange={(e) => setDiaryType(e.target.value)}>
+              <option value="daily">日次ログ</option>
+              <option value="weekly">週次振り返り</option>
+              <option value="project">プロジェクト振り返り</option>
+              <option value="insight">気づき・仮説</option>
+            </select>
+            {[["今日やったこと（INPUT / PROCESS / OUTPUT）", did, setDid, "例：RAGASをインストールして実習PJの回答20件を評価した。ContextRecallが0.4と低く、チャンキングの粒度が粗すぎることが判明。"],
+              ["気づいたこと・仮説", insight, setInsight, "例：固定長チャンキングは文書の構造を無視するため、セマンティックチャンキングに切り替えるべきではないか。"],
+              ["難しかったこと・ボトルネック", blockNote, setBlockNote, "例：RAGASのeval_datasetの作り方がわからず30分詰まった。"]
+            ].map(([label, val, setter, ph]) => (
+              <div key={label} style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-text-secondary)", marginBottom: 5 }}>{label}</p>
+                <textarea style={ta} value={val} onChange={(e) => setter(e.target.value)} placeholder={ph} />
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+              <Btn primary onClick={runDiaryAI} disabled={aiLoading}>{aiLoading ? "AI分析中…" : "✨ AI振り返りを生成"}</Btn>
+              <Btn onClick={() => saveLog("")}>保存のみ</Btn>
+            </div>
+            {saved && <p style={{ fontSize: 12, color: "var(--color-text-success)", marginTop: 8 }}>✓ 保存しました</p>}
+            {(aiLoading || aiResult) && (
+              <div style={aiBox}>
+                {aiLoading ? <span style={{ color: "var(--color-text-secondary)", fontStyle: "italic" }}>AIが分析中…</span> : aiResult}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SKILLS */}
+        {page === "skills" && (
+          <div>
+            <p style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>📊 スキルマップ</p>
+            <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: 18 }}>5段階の自己採点。月次で更新し、成長を可視化する。</p>
+            <p style={{ fontSize: 11, fontWeight: 500, color: "var(--color-text-secondary)", letterSpacing: ".08em", marginBottom: 10 }}>技術スキル</p>
+            {skills.tech.map((s) => <SkillBar key={s.name} {...s} />)}
+            <p style={{ fontSize: 11, fontWeight: 500, color: "var(--color-text-secondary)", letterSpacing: ".08em", marginBottom: 10, marginTop: 20 }}>ビジネス・思考スキル</p>
+            {skills.biz.map((s) => <SkillBar key={s.name} {...s} />)}
+            <p style={{ fontSize: 11, fontWeight: 500, color: "var(--color-text-secondary)", letterSpacing: ".08em", marginBottom: 10, marginTop: 20 }}>スコアを更新</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <select style={sl} value={skName} onChange={(e) => setSkName(e.target.value)}>
+                {allSkills.map((s) => <option key={s.name}>{s.name}</option>)}
+              </select>
+              <select style={sl} value={skScore} onChange={(e) => setSkScore(parseFloat(e.target.value))}>
+                {[1,1.5,2,2.5,3,3.5,4,4.5,5].map((v) => <option key={v} value={v}>{v} — {["","知識なし","","理論のみ","","補助で実践可","","独力で設計可","","教えられる"][v*2]||v}</option>)}
+              </select>
+              <Btn primary onClick={updateSkill}>更新</Btn>
+            </div>
+          </div>
+        )}
+
+        {/* ROADMAP */}
+        {page === "roadmap" && (
+          <div>
+            <p style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>🗺️ キャリアロードマップ</p>
+            <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: 20 }}>問題解決型AIエンジニア → AIコンサル / ストラテジスト</p>
+            {PHASES.map((ph) => (
+              <div key={ph.title} style={{ borderLeft: `2px solid ${ph.active ? "#378ADD" : "var(--color-border-tertiary)"}`, paddingLeft: 16, marginBottom: 20 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 6 }}>
+                  <p style={{ fontSize: 14, fontWeight: 500 }}>{ph.title}</p>
+                  <p style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>{ph.period}</p>
+                  {ph.active && <span style={{ fontSize: 10, background: "var(--color-background-info)", color: "var(--color-text-info)", padding: "2px 7px", borderRadius: 8 }}>現在地</span>}
+                </div>
+                <p style={{ fontSize: 12, color: "var(--color-text-secondary)", lineHeight: 1.8 }}>
+                  <b style={{ fontWeight: 500 }}>技術：</b>{ph.tech}<br />
+                  <b style={{ fontWeight: 500 }}>ビジネス：</b>{ph.biz}<br />
+                  <b style={{ fontWeight: 500 }}>発信：</b>{ph.out}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* PROJECTS */}
+        {page === "projects" && (
+          <div>
+            <p style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>📁 プロジェクト記録</p>
+            <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: 16 }}>「課題→仮説→解→学び」を構造化して蓄積する。</p>
+            {projects.map((p, i) => (
+              <Card key={i}>
+                <p style={{ fontSize: 14, fontWeight: 500, marginBottom: 8 }}>{p.title}</p>
+                <div style={{ fontSize: 12, color: "var(--color-text-secondary)", lineHeight: 1.9 }}>
+                  <b style={{ fontWeight: 500 }}>期間：</b>{p.period}<br />
+                  <b style={{ fontWeight: 500 }}>課題：</b>{p.issue}<br />
+                  <b style={{ fontWeight: 500 }}>解：</b>{p.solution}<br />
+                  <b style={{ fontWeight: 500 }}>学び：</b>{p.learning}
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <Tag color={p.status === "完了" ? "teal" : "amber"}>{p.status}</Tag>
+                </div>
+              </Card>
+            ))}
+            <p style={{ fontSize: 11, fontWeight: 500, color: "var(--color-text-secondary)", letterSpacing: ".08em", marginBottom: 8, marginTop: 8 }}>新しいプロジェクトをAIで構造化</p>
+            <textarea style={{ ...ta, minHeight: 80 }} value={projInput} onChange={(e) => setProjInput(e.target.value)} placeholder="プロジェクト名、課題、解、学びを自由に書いてください。AIが構造化します。" />
+            <div style={{ marginTop: 8 }}>
+              <Btn primary onClick={structureProject} disabled={projLoading}>{projLoading ? "構造化中…" : "✨ AIで構造化"}</Btn>
+            </div>
+            {(projLoading || projResult) && <div style={aiBox}>{projLoading ? <span style={{ color: "var(--color-text-secondary)", fontStyle: "italic" }}>構造化中…</span> : projResult}</div>}
+          </div>
+        )}
+
+        {/* LOG */}
+        {page === "log" && (
+          <div>
+            <p style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>📋 成長ログ一覧</p>
+            <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: 16 }}>保存された日記エントリの履歴。</p>
+            {logs.length === 0
+              ? <p style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>まだログがありません。</p>
+              : [...logs].reverse().map((l, i) => (
+                <div key={i} style={{ borderBottom: "0.5px solid var(--color-border-tertiary)", padding: "12px 0" }}>
+                  <p style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginBottom: 4 }}>{l.date} — {l.type}</p>
+                  <p style={{ fontSize: 13, lineHeight: 1.5, marginBottom: l.ai ? 6 : 0 }}>{(l.did || l.insight || "").slice(0, 100)}{(l.did || l.insight || "").length > 100 ? "…" : ""}</p>
+                  {l.ai && <p style={{ fontSize: 12, color: "var(--color-text-secondary)", lineHeight: 1.6 }}>{l.ai.slice(0, 120)}…</p>}
+                </div>
+              ))}
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
